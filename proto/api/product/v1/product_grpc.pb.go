@@ -24,6 +24,8 @@ const (
 	ProductService_BatchCreateProduct_FullMethodName = "/product.v1.ProductService/BatchCreateProduct"
 	ProductService_BatchUpdateProduct_FullMethodName = "/product.v1.ProductService/BatchUpdateProduct"
 	ProductService_BatchGetSkus_FullMethodName       = "/product.v1.ProductService/BatchGetSkus"
+	ProductService_AddSKUs_FullMethodName            = "/product.v1.ProductService/AddSKUs"
+	ProductService_DeleteSKUs_FullMethodName         = "/product.v1.ProductService/DeleteSKUs"
 )
 
 // ProductServiceClient is the client API for ProductService service.
@@ -42,6 +44,10 @@ type ProductServiceClient interface {
 	BatchUpdateProduct(ctx context.Context, in *BatchUpdateProductRequest, opts ...grpc.CallOption) (*BatchUpdateProductResponse, error)
 	// retrieves sku information for given skuIds.
 	BatchGetSkus(ctx context.Context, in *BatchGetSkusRequest, opts ...grpc.CallOption) (*BatchGetSkusResponse, error)
+	// AddSKUs adds SKUs to the given product.
+	AddSKUs(ctx context.Context, in *AddSKUsRequest, opts ...grpc.CallOption) (*AddSKUsResponse, error)
+	// DeleteSKUs deletes the given SKUs.
+	DeleteSKUs(ctx context.Context, in *DeleteSKUsRequest, opts ...grpc.CallOption) (*DeleteSKUsResponse, error)
 }
 
 type productServiceClient struct {
@@ -102,6 +108,26 @@ func (c *productServiceClient) BatchGetSkus(ctx context.Context, in *BatchGetSku
 	return out, nil
 }
 
+func (c *productServiceClient) AddSKUs(ctx context.Context, in *AddSKUsRequest, opts ...grpc.CallOption) (*AddSKUsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AddSKUsResponse)
+	err := c.cc.Invoke(ctx, ProductService_AddSKUs_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *productServiceClient) DeleteSKUs(ctx context.Context, in *DeleteSKUsRequest, opts ...grpc.CallOption) (*DeleteSKUsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteSKUsResponse)
+	err := c.cc.Invoke(ctx, ProductService_DeleteSKUs_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ProductServiceServer is the server API for ProductService service.
 // All implementations must embed UnimplementedProductServiceServer
 // for forward compatibility.
@@ -118,6 +144,10 @@ type ProductServiceServer interface {
 	BatchUpdateProduct(context.Context, *BatchUpdateProductRequest) (*BatchUpdateProductResponse, error)
 	// retrieves sku information for given skuIds.
 	BatchGetSkus(context.Context, *BatchGetSkusRequest) (*BatchGetSkusResponse, error)
+	// AddSKUs adds SKUs to the given product.
+	AddSKUs(context.Context, *AddSKUsRequest) (*AddSKUsResponse, error)
+	// DeleteSKUs deletes the given SKUs.
+	DeleteSKUs(context.Context, *DeleteSKUsRequest) (*DeleteSKUsResponse, error)
 	mustEmbedUnimplementedProductServiceServer()
 }
 
@@ -142,6 +172,12 @@ func (UnimplementedProductServiceServer) BatchUpdateProduct(context.Context, *Ba
 }
 func (UnimplementedProductServiceServer) BatchGetSkus(context.Context, *BatchGetSkusRequest) (*BatchGetSkusResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method BatchGetSkus not implemented")
+}
+func (UnimplementedProductServiceServer) AddSKUs(context.Context, *AddSKUsRequest) (*AddSKUsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AddSKUs not implemented")
+}
+func (UnimplementedProductServiceServer) DeleteSKUs(context.Context, *DeleteSKUsRequest) (*DeleteSKUsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteSKUs not implemented")
 }
 func (UnimplementedProductServiceServer) mustEmbedUnimplementedProductServiceServer() {}
 func (UnimplementedProductServiceServer) testEmbeddedByValue()                        {}
@@ -254,6 +290,42 @@ func _ProductService_BatchGetSkus_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ProductService_AddSKUs_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AddSKUsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProductServiceServer).AddSKUs(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProductService_AddSKUs_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProductServiceServer).AddSKUs(ctx, req.(*AddSKUsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProductService_DeleteSKUs_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteSKUsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProductServiceServer).DeleteSKUs(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProductService_DeleteSKUs_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProductServiceServer).DeleteSKUs(ctx, req.(*DeleteSKUsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ProductService_ServiceDesc is the grpc.ServiceDesc for ProductService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -280,6 +352,14 @@ var ProductService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "BatchGetSkus",
 			Handler:    _ProductService_BatchGetSkus_Handler,
+		},
+		{
+			MethodName: "AddSKUs",
+			Handler:    _ProductService_AddSKUs_Handler,
+		},
+		{
+			MethodName: "DeleteSKUs",
+			Handler:    _ProductService_DeleteSKUs_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

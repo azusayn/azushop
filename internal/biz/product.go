@@ -36,6 +36,7 @@ type Sku struct {
 	ProductID uuid.UUID
 	// map[string]string
 	Attrs     json.RawMessage
+	ImageData string
 	UnitPrice Numeric
 }
 
@@ -60,6 +61,10 @@ type ProductRepo interface {
 	BatchCreateProducts(ctx context.Context, product []*Product) ([]*Product, error)
 	BatchUpdateProducts(ctx context.Context, product []*Product, paths []string) error
 	BatchGetSkuDetails(ctx context.Context, skuIDs []uuid.UUID, pageToken uuid.UUID, pageSize int32) ([]*SkuDetail, error)
+	GetProductByID(ctx context.Context, productID uuid.UUID) (*Product, error)
+	AddSKUs(ctx context.Context, productID uuid.UUID, skus []*Sku) ([]*Sku, error)
+	ListSkuSellers(ctx context.Context, skuIDs []uuid.UUID) (map[uuid.UUID]int32, error)
+	DeleteSKUs(ctx context.Context, skuIDs []uuid.UUID) error
 	ClearSellerProductCaches(ctx context.Context, sellerIDs []int32)
 }
 
@@ -305,4 +310,104 @@ func (uc *ProductUsecase) BatchUpdateProducts(
 
 func (uc *ProductUsecase) BatchGetSkuDetails(ctx context.Context, skuIDs []uuid.UUID, pageToken uuid.UUID, pageSize int32) ([]*SkuDetail, error) {
 	return uc.repo.BatchGetSkuDetails(ctx, skuIDs, pageToken, pageSize)
+}
+
+func checkProductOperator(role UserRole) error {
+	switch role {
+	case UserRoleAdministrator, UserRoleMerchant:
+		return nil
+	default:
+	}
+	return fmt.Errorf("role %q doesn't have the permissions to operate products", role)
+}
+
+func (uc *ProductUsecase) AddSKUs(
+	ctx context.Context,
+	productID uuid.UUID,
+	skus []*Sku,
+	userID int32,
+	userRole UserRole,
+) error {
+	if err := checkProductOperator(userRole); err != nil {
+		return err
+	}
+	if len(skus) == 0 {
+		return errors.New("empty skus")
+	}
+
+	product, err := uc.repo.GetProductByID(ctx, productID)
+	if err != nil {
+		return err
+	}
+	if userRole == UserRoleMerchant && product.SellerID != userID {
+		return fmt.Errorf("product %s does not belong to seller %d", productID, userID)
+	}
+
+	err = uc.db.Transaction(ctx, func(ctx context.Context) error {
+		createdSkus, err := uc.repo.AddSKUs(ctx, productID, skus)
+		if err != nil {
+			return err
+		}
+		skuIDs := make([]uuid.UUID, 0, len(createdSkus))
+		for _, s := range createdSkus {
+			skuIDs = append(skuIDs, s.ID)
+		}
+		payload, err := json.Marshal(ProductCreatedMessage{SkuIDs: skuIDs})
+		if err != nil {
+			return err
+		}
+		return uc.outbox.Save(ctx, string(outboxEventProductCreated), payload)
+	})
+	if err != nil {
+		return err
+	}
+	uc.repo.ClearSellerProductCaches(ctx, []int32{product.SellerID})
+	return nil
+}
+
+func (uc *ProductUsecase) DeleteSKUs(
+	ctx context.Context,
+	skuIDs []uuid.UUID,
+	userID int32,
+	userRole UserRole,
+) error {
+	if err := checkProductOperator(userRole); err != nil {
+		return err
+	}
+	if len(skuIDs) == 0 {
+		return errors.New("empty sku IDs")
+	}
+
+	var sellerIDs []int32
+	err := uc.db.Transaction(ctx, func(ctx context.Context) error {
+		sellers, err := uc.repo.ListSkuSellers(ctx, skuIDs)
+		if err != nil {
+			return err
+		}
+		if len(sellers) != len(skuIDs) {
+			return errors.New("some skus not found")
+		}
+
+		seen := make(map[int32]struct{}, len(sellers))
+		for _, skuID := range skuIDs {
+			sellerID, ok := sellers[skuID]
+			if !ok {
+				return errors.New("some skus not found")
+			}
+			if userRole == UserRoleMerchant && sellerID != userID {
+				return fmt.Errorf("sku %s does not belong to seller %d", skuID, userID)
+			}
+			if _, ok := seen[sellerID]; ok {
+				continue
+			}
+			seen[sellerID] = struct{}{}
+			sellerIDs = append(sellerIDs, sellerID)
+		}
+		return uc.repo.DeleteSKUs(ctx, skuIDs)
+	})
+	if err != nil {
+		return err
+	}
+	uc.repo.ClearSellerProductCaches(ctx, sellerIDs)
+	return nil
 }

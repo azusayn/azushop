@@ -23,6 +23,12 @@ service ProductService {
 
   // retrieves sku information for given skuIds.
   rpc BatchGetSkus(BatchGetSkusRequest) returns (BatchGetSkusResponse);
+
+  // AddSKUs adds SKUs to the given product.
+  rpc AddSKUs(AddSKUsRequest) returns (AddSKUsResponse);
+
+  // DeleteSKUs deletes the given SKUs.
+  rpc DeleteSKUs(DeleteSKUsRequest) returns (DeleteSKUsResponse);
 }
 
 message SearchProductsRequest {
@@ -48,6 +54,8 @@ message Sku {
   string id = 1;
   google.protobuf.Struct attrs = 2;
   string unit_price = 3;
+  // base64 data url.
+  string image_data = 4;
 }
 
 message Product {
@@ -106,3 +114,16 @@ message BatchGetSkusResponse {
   repeated SkuDetail sku_details = 1;
   string next_page_token = 2;
 }
+
+message AddSKUsRequest {
+  string product_id = 1;
+  repeated Sku skus = 2;
+}
+
+message AddSKUsResponse {}
+
+message DeleteSKUsRequest {
+  repeated string sku_ids = 1;
+}
+
+message DeleteSKUsResponse {}

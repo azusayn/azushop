@@ -98,6 +98,7 @@ type sellerProducts struct {
 	Status      string          `gorm:"column:status"`
 	SkuID       uuid.UUID       `gorm:"column:sku_id"`
 	Attrs       json.RawMessage `gorm:"column:attrs"`
+	ImageData   string          `gorm:"column:image_data"`
 	UnitPrice   string          `gorm:"column:unit_price"`
 }
 
@@ -123,9 +124,10 @@ func (repo *ProductRepo) ListProductsBySellerID(
 			p.status,
 			s.id AS sku_id,
 			s.attrs,
+			COALESCE(s.image_data, '') AS image_data,
 			s.unit_price
 		`).
-			Joins("JOIN skus AS s ON s.product_id = p.id").
+			Joins("JOIN skus AS s ON s.product_id = p.id AND s.deleted_at IS NULL").
 			Where("p.id > ? AND p.seller_id = ?", pageToken, sellerID).
 			Order("p.id").
 			Limit(int(pageSize))
@@ -162,6 +164,7 @@ func convertToBizProducts(sellerID int32, sellerProducts []sellerProducts) []*bi
 		sku := &biz.Sku{
 			ID:        row.SkuID,
 			Attrs:     row.Attrs,
+			ImageData: row.ImageData,
 			UnitPrice: biz.Numeric(row.UnitPrice),
 			ProductID: row.ID,
 		}
@@ -199,7 +202,7 @@ func delProductCaches(ctx context.Context, r *cache.Redis, setKeys []string) {
 func (repo *ProductRepo) BatchCreateProducts(ctx context.Context, products []*biz.Product) ([]*biz.Product, error) {
 	productsColNames := []string{"id", "product_name", "description", "seller_id", "status", "embedding"}
 	productsRowValues := make([][]any, 0, len(products))
-	skusColNames := []string{"id", "product_id", "attrs", "unit_price"}
+	skusColNames := []string{"id", "product_id", "attrs", "image_data", "unit_price"}
 	skusRowValues := make([][]any, 0)
 	for _, p := range products {
 		productID := uuid.NewV7()
@@ -213,7 +216,8 @@ func (repo *ProductRepo) BatchCreateProducts(ctx context.Context, products []*bi
 		for _, s := range p.Skus {
 			skuID := uuid.NewV7()
 			s.ID = skuID
-			skusRowValues = append(skusRowValues, []any{s.ID, p.ID, s.Attrs, s.UnitPrice})
+			s.ProductID = p.ID
+			skusRowValues = append(skusRowValues, []any{s.ID, p.ID, s.Attrs, s.ImageData, s.UnitPrice})
 		}
 	}
 
@@ -300,6 +304,7 @@ func (repo *ProductRepo) BatchUpdateProducts(ctx context.Context, products []*bi
 		}
 		if len(skuColNames) != 0 {
 			stmt, values := sql.BuildBatchUpdateSQL("skus", skuColNames, skuColTypes, skuColVals)
+			stmt = strings.TrimSpace(stmt) + " AND skus.deleted_at IS NULL"
 			if err := repo.db.GetTransaction(ctx).Exec(stmt, values...).Error; err != nil {
 				return err
 			}
@@ -325,10 +330,11 @@ func (repo *ProductRepo) BatchGetSkuDetails(
 			s.id,
 			s.product_id,
 			s.attrs,
+			COALESCE(s.image_data, '') AS image_data,
 			s.unit_price
 		FROM skus s
 		JOIN products p ON p.id = s.product_id
-		WHERE s.id IN (%s) AND s.id > $1
+		WHERE s.id IN (%s) AND s.id > $1 AND s.deleted_at IS NULL
 		ORDER BY s.id
 		LIMIT $2
 	`
@@ -352,6 +358,7 @@ func (repo *ProductRepo) BatchGetSkuDetails(
 			&skuDetail.Sku.ID,
 			&skuDetail.Sku.ProductID,
 			&skuDetail.Sku.Attrs,
+			&skuDetail.Sku.ImageData,
 			&skuDetail.Sku.UnitPrice,
 		); err != nil {
 			return nil, err
@@ -362,6 +369,69 @@ func (repo *ProductRepo) BatchGetSkuDetails(
 		return nil, err
 	}
 	return skus, nil
+}
+
+func (repo *ProductRepo) GetProductByID(ctx context.Context, productID uuid.UUID) (*biz.Product, error) {
+	var product biz.Product
+	if err := repo.db.GetTransaction(ctx).WithContext(ctx).
+		Table("products").
+		Select("id", "product_name", "seller_id", "status", "description").
+		Where("id = ?", productID).
+		Take(&product).Error; err != nil {
+		return nil, err
+	}
+	return &product, nil
+}
+
+func (repo *ProductRepo) AddSKUs(ctx context.Context, productID uuid.UUID, skus []*biz.Sku) ([]*biz.Sku, error) {
+	skusColNames := []string{"id", "product_id", "attrs", "image_data", "unit_price"}
+	skusRowValues := make([][]any, 0, len(skus))
+	for _, s := range skus {
+		skuID := uuid.NewV7()
+		s.ID = skuID
+		s.ProductID = productID
+		skusRowValues = append(skusRowValues, []any{s.ID, productID, s.Attrs, s.ImageData, s.UnitPrice})
+	}
+	stmt, values := sql.BuildBatchInsertSQL("skus", skusColNames, skusRowValues)
+	if err := repo.db.GetTransaction(ctx).Exec(stmt, values...).Error; err != nil {
+		return nil, err
+	}
+	return skus, nil
+}
+
+func (repo *ProductRepo) ListSkuSellers(ctx context.Context, skuIDs []uuid.UUID) (map[uuid.UUID]int32, error) {
+	type skuSeller struct {
+		ID       uuid.UUID `gorm:"column:id"`
+		SellerID int32     `gorm:"column:seller_id"`
+	}
+	var rows []skuSeller
+	if err := repo.db.GetTransaction(ctx).WithContext(ctx).
+		Table("skus AS s").
+		Select("s.id", "p.seller_id").
+		Joins("JOIN products AS p ON p.id = s.product_id").
+		Where("s.id IN ? AND s.deleted_at IS NULL", skuIDs).
+		Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	sellers := make(map[uuid.UUID]int32, len(rows))
+	for _, row := range rows {
+		sellers[row.ID] = row.SellerID
+	}
+	return sellers, nil
+}
+
+func (repo *ProductRepo) DeleteSKUs(ctx context.Context, skuIDs []uuid.UUID) error {
+	res := repo.db.GetTransaction(ctx).WithContext(ctx).
+		Table("skus").
+		Where("id IN ? AND deleted_at IS NULL", skuIDs).
+		Update("deleted_at", time.Now())
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected != int64(len(skuIDs)) {
+		return errors.New("some skus not found")
+	}
+	return nil
 }
 
 type ProductPublisher struct {

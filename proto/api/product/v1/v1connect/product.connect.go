@@ -48,6 +48,11 @@ const (
 	// ProductServiceBatchGetSkusProcedure is the fully-qualified name of the ProductService's
 	// BatchGetSkus RPC.
 	ProductServiceBatchGetSkusProcedure = "/product.v1.ProductService/BatchGetSkus"
+	// ProductServiceAddSKUsProcedure is the fully-qualified name of the ProductService's AddSKUs RPC.
+	ProductServiceAddSKUsProcedure = "/product.v1.ProductService/AddSKUs"
+	// ProductServiceDeleteSKUsProcedure is the fully-qualified name of the ProductService's DeleteSKUs
+	// RPC.
+	ProductServiceDeleteSKUsProcedure = "/product.v1.ProductService/DeleteSKUs"
 )
 
 // ProductServiceClient is a client for the product.v1.ProductService service.
@@ -62,6 +67,10 @@ type ProductServiceClient interface {
 	BatchUpdateProduct(context.Context, *connect.Request[v1.BatchUpdateProductRequest]) (*connect.Response[v1.BatchUpdateProductResponse], error)
 	// retrieves sku information for given skuIds.
 	BatchGetSkus(context.Context, *connect.Request[v1.BatchGetSkusRequest]) (*connect.Response[v1.BatchGetSkusResponse], error)
+	// AddSKUs adds SKUs to the given product.
+	AddSKUs(context.Context, *connect.Request[v1.AddSKUsRequest]) (*connect.Response[v1.AddSKUsResponse], error)
+	// DeleteSKUs deletes the given SKUs.
+	DeleteSKUs(context.Context, *connect.Request[v1.DeleteSKUsRequest]) (*connect.Response[v1.DeleteSKUsResponse], error)
 }
 
 // NewProductServiceClient constructs a client for the product.v1.ProductService service. By
@@ -105,6 +114,18 @@ func NewProductServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(productServiceMethods.ByName("BatchGetSkus")),
 			connect.WithClientOptions(opts...),
 		),
+		addSKUs: connect.NewClient[v1.AddSKUsRequest, v1.AddSKUsResponse](
+			httpClient,
+			baseURL+ProductServiceAddSKUsProcedure,
+			connect.WithSchema(productServiceMethods.ByName("AddSKUs")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteSKUs: connect.NewClient[v1.DeleteSKUsRequest, v1.DeleteSKUsResponse](
+			httpClient,
+			baseURL+ProductServiceDeleteSKUsProcedure,
+			connect.WithSchema(productServiceMethods.ByName("DeleteSKUs")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -115,6 +136,8 @@ type productServiceClient struct {
 	batchCreateProduct *connect.Client[v1.BatchCreateProductRequest, v1.BatchCreateProductResponse]
 	batchUpdateProduct *connect.Client[v1.BatchUpdateProductRequest, v1.BatchUpdateProductResponse]
 	batchGetSkus       *connect.Client[v1.BatchGetSkusRequest, v1.BatchGetSkusResponse]
+	addSKUs            *connect.Client[v1.AddSKUsRequest, v1.AddSKUsResponse]
+	deleteSKUs         *connect.Client[v1.DeleteSKUsRequest, v1.DeleteSKUsResponse]
 }
 
 // SearchProducts calls product.v1.ProductService.SearchProducts.
@@ -142,6 +165,16 @@ func (c *productServiceClient) BatchGetSkus(ctx context.Context, req *connect.Re
 	return c.batchGetSkus.CallUnary(ctx, req)
 }
 
+// AddSKUs calls product.v1.ProductService.AddSKUs.
+func (c *productServiceClient) AddSKUs(ctx context.Context, req *connect.Request[v1.AddSKUsRequest]) (*connect.Response[v1.AddSKUsResponse], error) {
+	return c.addSKUs.CallUnary(ctx, req)
+}
+
+// DeleteSKUs calls product.v1.ProductService.DeleteSKUs.
+func (c *productServiceClient) DeleteSKUs(ctx context.Context, req *connect.Request[v1.DeleteSKUsRequest]) (*connect.Response[v1.DeleteSKUsResponse], error) {
+	return c.deleteSKUs.CallUnary(ctx, req)
+}
+
 // ProductServiceHandler is an implementation of the product.v1.ProductService service.
 type ProductServiceHandler interface {
 	// SearchProducts searches for products by keyword.
@@ -154,6 +187,10 @@ type ProductServiceHandler interface {
 	BatchUpdateProduct(context.Context, *connect.Request[v1.BatchUpdateProductRequest]) (*connect.Response[v1.BatchUpdateProductResponse], error)
 	// retrieves sku information for given skuIds.
 	BatchGetSkus(context.Context, *connect.Request[v1.BatchGetSkusRequest]) (*connect.Response[v1.BatchGetSkusResponse], error)
+	// AddSKUs adds SKUs to the given product.
+	AddSKUs(context.Context, *connect.Request[v1.AddSKUsRequest]) (*connect.Response[v1.AddSKUsResponse], error)
+	// DeleteSKUs deletes the given SKUs.
+	DeleteSKUs(context.Context, *connect.Request[v1.DeleteSKUsRequest]) (*connect.Response[v1.DeleteSKUsResponse], error)
 }
 
 // NewProductServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -193,6 +230,18 @@ func NewProductServiceHandler(svc ProductServiceHandler, opts ...connect.Handler
 		connect.WithSchema(productServiceMethods.ByName("BatchGetSkus")),
 		connect.WithHandlerOptions(opts...),
 	)
+	productServiceAddSKUsHandler := connect.NewUnaryHandler(
+		ProductServiceAddSKUsProcedure,
+		svc.AddSKUs,
+		connect.WithSchema(productServiceMethods.ByName("AddSKUs")),
+		connect.WithHandlerOptions(opts...),
+	)
+	productServiceDeleteSKUsHandler := connect.NewUnaryHandler(
+		ProductServiceDeleteSKUsProcedure,
+		svc.DeleteSKUs,
+		connect.WithSchema(productServiceMethods.ByName("DeleteSKUs")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/product.v1.ProductService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ProductServiceSearchProductsProcedure:
@@ -205,6 +254,10 @@ func NewProductServiceHandler(svc ProductServiceHandler, opts ...connect.Handler
 			productServiceBatchUpdateProductHandler.ServeHTTP(w, r)
 		case ProductServiceBatchGetSkusProcedure:
 			productServiceBatchGetSkusHandler.ServeHTTP(w, r)
+		case ProductServiceAddSKUsProcedure:
+			productServiceAddSKUsHandler.ServeHTTP(w, r)
+		case ProductServiceDeleteSKUsProcedure:
+			productServiceDeleteSKUsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -232,4 +285,12 @@ func (UnimplementedProductServiceHandler) BatchUpdateProduct(context.Context, *c
 
 func (UnimplementedProductServiceHandler) BatchGetSkus(context.Context, *connect.Request[v1.BatchGetSkusRequest]) (*connect.Response[v1.BatchGetSkusResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("product.v1.ProductService.BatchGetSkus is not implemented"))
+}
+
+func (UnimplementedProductServiceHandler) AddSKUs(context.Context, *connect.Request[v1.AddSKUsRequest]) (*connect.Response[v1.AddSKUsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("product.v1.ProductService.AddSKUs is not implemented"))
+}
+
+func (UnimplementedProductServiceHandler) DeleteSKUs(context.Context, *connect.Request[v1.DeleteSKUsRequest]) (*connect.Response[v1.DeleteSKUsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("product.v1.ProductService.DeleteSKUs is not implemented"))
 }

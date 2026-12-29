@@ -39,6 +39,8 @@ CREATE TABLE skus (
   id UUID PRIMARY KEY NOT NULL, 
   product_id UUID NOT NULL,
   attrs JSONB,
+  -- base64 data url.
+  image_data TEXT,
   unit_price NUMERIC(10, 2) NOT NULL CHECK (unit_price >= 0),
   FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
 );

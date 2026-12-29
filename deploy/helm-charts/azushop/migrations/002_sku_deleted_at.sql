@@ -1,0 +1,2 @@
+ALTER TABLE skus
+  ADD COLUMN deleted_at TIMESTAMPTZ;

@@ -192,6 +192,49 @@ func (h *ProductServiceConnectHandler) BatchGetSkus(ctx context.Context, req *co
 	}), nil
 }
 
+func (h *ProductServiceConnectHandler) AddSKUs(ctx context.Context, req *connect.Request[pb.AddSKUsRequest]) (*connect.Response[pb.AddSKUsResponse], error) {
+	r := req.Msg
+	userID, role, err := common.ExtractUserInfo(&ctx)
+	if err != nil {
+		return nil, err
+	}
+	productID, err := uuid.Parse(r.ProductId)
+	if err != nil {
+		return nil, err
+	}
+	skus, err := convertToBizSkus(r.Skus)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.productService.uc.AddSKUs(ctx, productID, skus, userID, biz.UserRole(role)); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&pb.AddSKUsResponse{}), nil
+}
+
+func (h *ProductServiceConnectHandler) DeleteSKUs(ctx context.Context, req *connect.Request[pb.DeleteSKUsRequest]) (*connect.Response[pb.DeleteSKUsResponse], error) {
+	r := req.Msg
+	userID, role, err := common.ExtractUserInfo(&ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(r.SkuIds) == 0 {
+		return nil, errors.New("empty sku IDs")
+	}
+	skuIDs := make([]uuid.UUID, 0, len(r.SkuIds))
+	for _, skuID := range r.SkuIds {
+		u, err := uuid.Parse(skuID)
+		if err != nil {
+			return nil, err
+		}
+		skuIDs = append(skuIDs, u)
+	}
+	if err := h.productService.uc.DeleteSKUs(ctx, skuIDs, userID, biz.UserRole(role)); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&pb.DeleteSKUsResponse{}), nil
+}
+
 func convertToPbProductStatus(productStatus *biz.ProductStatus) pb.ProductStatus {
 	if productStatus != nil {
 		switch *productStatus {
@@ -240,6 +283,7 @@ func convertToBizSkus(pbSkus []*pb.Sku) ([]*biz.Sku, error) {
 		skus = append(skus, &biz.Sku{
 			ID:        bytesUuid,
 			Attrs:     attrsJson,
+			ImageData: pbSku.GetImageData(),
 			UnitPrice: biz.Numeric(pbSku.GetUnitPrice()),
 		})
 	}
@@ -255,6 +299,7 @@ func convertToPbSku(sku *biz.Sku) (*pb.Sku, error) {
 		Id:        sku.ID.String(),
 		Attrs:     &attrs,
 		UnitPrice: string(sku.UnitPrice),
+		ImageData: sku.ImageData,
 	}
 	return pbSku, nil
 }
