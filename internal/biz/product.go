@@ -62,14 +62,17 @@ type ProductRepo interface {
 	BatchUpdateProducts(ctx context.Context, product []*Product, paths []string) error
 	BatchGetSkuDetails(ctx context.Context, skuIDs []uuid.UUID, pageToken uuid.UUID, pageSize int32) ([]*SkuDetail, error)
 	GetProductByID(ctx context.Context, productID uuid.UUID) (*Product, error)
+	ListProductsByIDs(ctx context.Context, productIDs []uuid.UUID) ([]*Product, error)
 	AddSKUs(ctx context.Context, productID uuid.UUID, skus []*Sku) ([]*Sku, error)
 	ListSkuSellers(ctx context.Context, skuIDs []uuid.UUID) (map[uuid.UUID]int32, error)
 	DeleteSKUs(ctx context.Context, skuIDs []uuid.UUID) error
+	DeleteProducts(ctx context.Context, productIDs []uuid.UUID) ([]uuid.UUID, error)
 	ClearSellerProductCaches(ctx context.Context, sellerIDs []int32)
 }
 
 type ProductPublisher interface {
 	PublishProductCreated(ctx context.Context, skuIDs []uuid.UUID) error
+	PublishProductDeleted(ctx context.Context, skuIDs []uuid.UUID) error
 }
 
 type ProductUsecase struct {
@@ -283,6 +286,12 @@ func (uc *ProductUsecase) dispatchOutboxMessage(ctx context.Context, message *ou
 			return err
 		}
 		return uc.publisher.PublishProductCreated(ctx, msg.SkuIDs)
+	case outboxEventProductDeleted:
+		var msg ProductDeletedMessage
+		if err := json.Unmarshal(message.Payload, &msg); err != nil {
+			return err
+		}
+		return uc.publisher.PublishProductDeleted(ctx, msg.SkuIDs)
 	default:
 	}
 	return fmt.Errorf("unknown event type %q", message.EventType)
@@ -301,11 +310,50 @@ func (uc *ProductUsecase) BatchUpdateProducts(
 	userID int32,
 	userRole UserRole,
 ) error {
-	products, err := productsFilter(products, userID, userRole)
+	if err := checkProductOperator(userRole); err != nil {
+		return err
+	}
+	if len(products) == 0 {
+		return errors.New("empty products")
+	}
+
+	productIDs := make([]uuid.UUID, 0, len(products))
+	for _, p := range products {
+		productIDs = append(productIDs, p.ID)
+	}
+	existing, err := uc.repo.ListProductsByIDs(ctx, productIDs)
 	if err != nil {
 		return err
 	}
-	return uc.repo.BatchUpdateProducts(ctx, products, paths)
+	if len(existing) != len(productIDs) {
+		return errors.New("some products not found")
+	}
+	sellers := make(map[uuid.UUID]int32, len(existing))
+	for _, p := range existing {
+		sellers[p.ID] = p.SellerID
+	}
+	seen := make(map[int32]struct{}, len(existing))
+	sellerIDs := make([]int32, 0, len(existing))
+	for _, p := range products {
+		sellerID, ok := sellers[p.ID]
+		if !ok {
+			return errors.New("some products not found")
+		}
+		if userRole == UserRoleMerchant && sellerID != userID {
+			return fmt.Errorf("product %s does not belong to seller %d", p.ID, userID)
+		}
+		p.SellerID = sellerID
+		if _, ok := seen[sellerID]; ok {
+			continue
+		}
+		seen[sellerID] = struct{}{}
+		sellerIDs = append(sellerIDs, sellerID)
+	}
+	if err := uc.repo.BatchUpdateProducts(ctx, products, paths); err != nil {
+		return err
+	}
+	uc.repo.ClearSellerProductCaches(ctx, sellerIDs)
+	return nil
 }
 
 func (uc *ProductUsecase) BatchGetSkuDetails(ctx context.Context, skuIDs []uuid.UUID, pageToken uuid.UUID, pageSize int32) ([]*SkuDetail, error) {
@@ -403,7 +451,74 @@ func (uc *ProductUsecase) DeleteSKUs(
 			seen[sellerID] = struct{}{}
 			sellerIDs = append(sellerIDs, sellerID)
 		}
-		return uc.repo.DeleteSKUs(ctx, skuIDs)
+		if err := uc.repo.DeleteSKUs(ctx, skuIDs); err != nil {
+			return err
+		}
+		payload, err := json.Marshal(ProductDeletedMessage{SkuIDs: skuIDs})
+		if err != nil {
+			return err
+		}
+		return uc.outbox.Save(ctx, string(outboxEventProductDeleted), payload)
+	})
+	if err != nil {
+		return err
+	}
+	uc.repo.ClearSellerProductCaches(ctx, sellerIDs)
+	return nil
+}
+
+func (uc *ProductUsecase) DeleteProducts(
+	ctx context.Context,
+	productIDs []uuid.UUID,
+	userID int32,
+	userRole UserRole,
+) error {
+	if err := checkProductOperator(userRole); err != nil {
+		return err
+	}
+	if len(productIDs) == 0 {
+		return errors.New("empty product IDs")
+	}
+
+	var sellerIDs []int32
+	err := uc.db.Transaction(ctx, func(ctx context.Context) error {
+		products, err := uc.repo.ListProductsByIDs(ctx, productIDs)
+		if err != nil {
+			return err
+		}
+		if len(products) != len(productIDs) {
+			return errors.New("some products not found")
+		}
+
+		seen := make(map[int32]struct{}, len(products))
+		found := make(map[uuid.UUID]int32, len(products))
+		for _, p := range products {
+			found[p.ID] = p.SellerID
+		}
+		for _, productID := range productIDs {
+			sellerID, ok := found[productID]
+			if !ok {
+				return errors.New("some products not found")
+			}
+			if userRole == UserRoleMerchant && sellerID != userID {
+				return fmt.Errorf("product %s does not belong to seller %d", productID, userID)
+			}
+			if _, ok := seen[sellerID]; ok {
+				continue
+			}
+			seen[sellerID] = struct{}{}
+			sellerIDs = append(sellerIDs, sellerID)
+		}
+
+		skuIDs, err := uc.repo.DeleteProducts(ctx, productIDs)
+		if err != nil {
+			return err
+		}
+		payload, err := json.Marshal(ProductDeletedMessage{SkuIDs: skuIDs})
+		if err != nil {
+			return err
+		}
+		return uc.outbox.Save(ctx, string(outboxEventProductDeleted), payload)
 	})
 	if err != nil {
 		return err

@@ -12,6 +12,7 @@ import (
 	"errors"
 
 	"github.com/azusayn/azushop/internal/pkg/str"
+	"github.com/samber/lo"
 
 	"uuid"
 
@@ -158,16 +159,14 @@ func (h *ProductServiceConnectHandler) BatchGetSkus(ctx context.Context, req *co
 	if r.PageSize < 1 || r.PageSize > maxPageSizeProduct {
 		return nil, status.Error(codes.OutOfRange, codes.OutOfRange.String())
 	}
-	var uuids []uuid.UUID
 	if len(r.SkuIds) == 0 {
 		return nil, errors.New("empty sku IDs")
 	}
-	for _, skuId := range r.SkuIds {
-		u, err := uuid.Parse(skuId)
-		if err != nil {
-			return nil, err
-		}
-		uuids = append(uuids, u)
+	uuids, err := lo.MapErr(r.SkuIds, func(skuID string, _ int) (uuid.UUID, error) {
+		return uuid.Parse(skuID)
+	})
+	if err != nil {
+		return nil, err
 	}
 	pageToken, err := str.ParseUUID(r.PageToken)
 	if err != nil {
@@ -221,18 +220,37 @@ func (h *ProductServiceConnectHandler) DeleteSKUs(ctx context.Context, req *conn
 	if len(r.SkuIds) == 0 {
 		return nil, errors.New("empty sku IDs")
 	}
-	skuIDs := make([]uuid.UUID, 0, len(r.SkuIds))
-	for _, skuID := range r.SkuIds {
-		u, err := uuid.Parse(skuID)
-		if err != nil {
-			return nil, err
-		}
-		skuIDs = append(skuIDs, u)
+	skuIDs, err := lo.MapErr(r.SkuIds, func(skuID string, _ int) (uuid.UUID, error) {
+		return uuid.Parse(skuID)
+	})
+	if err != nil {
+		return nil, err
 	}
 	if err := h.productService.uc.DeleteSKUs(ctx, skuIDs, userID, biz.UserRole(role)); err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&pb.DeleteSKUsResponse{}), nil
+}
+
+func (h *ProductServiceConnectHandler) BatchDeleteProduct(ctx context.Context, req *connect.Request[pb.BatchDeleteProductRequest]) (*connect.Response[pb.BatchDeleteProductResponse], error) {
+	r := req.Msg
+	userID, role, err := common.ExtractUserInfo(&ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(r.ProductIds) == 0 {
+		return nil, errors.New("empty product IDs")
+	}
+	productIDs, err := lo.MapErr(r.ProductIds, func(productID string, _ int) (uuid.UUID, error) {
+		return uuid.Parse(productID)
+	})
+	if err != nil {
+		return nil, err
+	}
+	if err := h.productService.uc.DeleteProducts(ctx, productIDs, userID, biz.UserRole(role)); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&pb.BatchDeleteProductResponse{}), nil
 }
 
 func convertToPbProductStatus(productStatus *biz.ProductStatus) pb.ProductStatus {
@@ -342,6 +360,7 @@ func convertToPbProducts(products []*biz.Product) ([]*pb.Product, error) {
 			Id:            p.ID.String(),
 			ProductName:   p.ProductName,
 			SellerId:      p.SellerID,
+			Description:   p.Description,
 			ProductStatus: convertToPbProductStatus(&p.Status),
 			Skus:          pbSkus,
 		})

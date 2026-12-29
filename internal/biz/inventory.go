@@ -26,6 +26,7 @@ type InventoryRepo interface {
 	UpdateDeltaQuantity(ctx context.Context, inventories []*Inventory, paths []string) error
 	BatchGetInventories(ctx context.Context, skuIDs []uuid.UUID) ([]*Inventory, error)
 	BatchCreateInventoris(ctx context.Context, skuIDs []uuid.UUID) ([]*Inventory, error)
+	BatchDeleteInventories(ctx context.Context, skuIDs []uuid.UUID) error
 
 	// 'inventory_lock' table.
 	GetInventoryLock(ctx context.Context, orderID int64) (*InventoryLock, error)
@@ -60,6 +61,10 @@ type InventoryLock struct {
 }
 
 type ProductCreatedMessage struct {
+	SkuIDs []uuid.UUID
+}
+
+type ProductDeletedMessage struct {
 	SkuIDs []uuid.UUID
 }
 
@@ -190,6 +195,7 @@ func (uc *InventoryUsecase) DeductStock(ctx context.Context, orderID int64) erro
 
 func (uc *InventoryUsecase) HandleKafkaMessages(ctx context.Context) error {
 	uc.subscriber.RegisterHandler(KafkaTopicProductCreated, uc.handleProductCreated)
+	uc.subscriber.RegisterHandler(KafkaTopicProductDeleted, uc.handleProductDeleted)
 	uc.subscriber.RegisterHandler(KafkaTopicOrderCreated, uc.handleOrderCreated)
 	uc.subscriber.RegisterHandler(KafkaTopicPaymentStatus, uc.handlePaymentStatus)
 	return uc.subscriber.Subscribe(ctx)
@@ -204,7 +210,15 @@ func (uc *InventoryUsecase) handleProductCreated(ctx context.Context, bytes []by
 	if err := json.Unmarshal(bytes, &msg); err != nil {
 		return err
 	}
-	return uc.saveOutbox(ctx, outboxEventInventoryProductCreated, bytes)
+	return uc.outbox.Save(ctx, string(outboxEventInventoryProductCreated), bytes)
+}
+
+func (uc *InventoryUsecase) handleProductDeleted(ctx context.Context, bytes []byte) error {
+	var msg ProductDeletedMessage
+	if err := json.Unmarshal(bytes, &msg); err != nil {
+		return err
+	}
+	return uc.outbox.Save(ctx, string(outboxEventInventoryProductDeleted), bytes)
 }
 
 func (uc *InventoryUsecase) handleOrderCreated(ctx context.Context, bytes []byte) error {
@@ -212,7 +226,7 @@ func (uc *InventoryUsecase) handleOrderCreated(ctx context.Context, bytes []byte
 	if err := json.Unmarshal(bytes, &msg); err != nil {
 		return err
 	}
-	return uc.saveOutbox(ctx, outboxEventInventoryOrderCreated, bytes)
+	return uc.outbox.Save(ctx, string(outboxEventInventoryOrderCreated), bytes)
 }
 
 func (uc *InventoryUsecase) handlePaymentStatus(ctx context.Context, bytes []byte) error {
@@ -223,13 +237,7 @@ func (uc *InventoryUsecase) handlePaymentStatus(ctx context.Context, bytes []byt
 	if msg.Status != PaymentStatusPaid {
 		return nil
 	}
-	return uc.saveOutbox(ctx, outboxEventInventoryPaymentStatus, bytes)
-}
-
-func (uc *InventoryUsecase) saveOutbox(ctx context.Context, eventType OutboxEventType, payload []byte) error {
-	return uc.db.Transaction(ctx, func(ctx context.Context) error {
-		return uc.outbox.Save(ctx, string(eventType), payload)
-	})
+	return uc.outbox.Save(ctx, string(outboxEventInventoryPaymentStatus), bytes)
 }
 
 func (uc *InventoryUsecase) dispatchOutboxMessage(ctx context.Context, message *outbox.OutboxMessage) error {
@@ -243,6 +251,13 @@ func (uc *InventoryUsecase) dispatchOutboxMessage(ctx context.Context, message *
 			_, err := uc.repo.BatchCreateInventoris(ctx, msg.SkuIDs)
 			return err
 		})
+
+	case outboxEventInventoryProductDeleted:
+		var msg ProductDeletedMessage
+		if err := json.Unmarshal(message.Payload, &msg); err != nil {
+			return err
+		}
+		return uc.repo.BatchDeleteInventories(ctx, msg.SkuIDs)
 
 	case outboxEventInventoryOrderCreated:
 		var msg OrderCreatedMessage

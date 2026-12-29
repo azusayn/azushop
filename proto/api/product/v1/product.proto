@@ -29,6 +29,9 @@ service ProductService {
 
   // DeleteSKUs deletes the given SKUs.
   rpc DeleteSKUs(DeleteSKUsRequest) returns (DeleteSKUsResponse);
+
+  // BatchDeleteProduct deletes the given products and their SKUs.
+  rpc BatchDeleteProduct(BatchDeleteProductRequest) returns (BatchDeleteProductResponse);
 }
 
 message SearchProductsRequest {
@@ -127,3 +130,9 @@ message DeleteSKUsRequest {
 }
 
 message DeleteSKUsResponse {}
+
+message BatchDeleteProductRequest {
+  repeated string product_ids = 1;
+}
+
+message BatchDeleteProductResponse {}

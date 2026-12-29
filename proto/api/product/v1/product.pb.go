@@ -956,6 +956,86 @@ func (*DeleteSKUsResponse) Descriptor() ([]byte, []int) {
 	return file_api_product_v1_product_proto_rawDescGZIP(), []int{16}
 }
 
+type BatchDeleteProductRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProductIds    []string               `protobuf:"bytes,1,rep,name=product_ids,json=productIds,proto3" json:"product_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchDeleteProductRequest) Reset() {
+	*x = BatchDeleteProductRequest{}
+	mi := &file_api_product_v1_product_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchDeleteProductRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchDeleteProductRequest) ProtoMessage() {}
+
+func (x *BatchDeleteProductRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_product_v1_product_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchDeleteProductRequest.ProtoReflect.Descriptor instead.
+func (*BatchDeleteProductRequest) Descriptor() ([]byte, []int) {
+	return file_api_product_v1_product_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *BatchDeleteProductRequest) GetProductIds() []string {
+	if x != nil {
+		return x.ProductIds
+	}
+	return nil
+}
+
+type BatchDeleteProductResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchDeleteProductResponse) Reset() {
+	*x = BatchDeleteProductResponse{}
+	mi := &file_api_product_v1_product_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchDeleteProductResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchDeleteProductResponse) ProtoMessage() {}
+
+func (x *BatchDeleteProductResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_product_v1_product_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchDeleteProductResponse.ProtoReflect.Descriptor instead.
+func (*BatchDeleteProductResponse) Descriptor() ([]byte, []int) {
+	return file_api_product_v1_product_proto_rawDescGZIP(), []int{18}
+}
+
 var File_api_product_v1_product_proto protoreflect.FileDescriptor
 
 const file_api_product_v1_product_proto_rawDesc = "" +
@@ -1019,13 +1099,17 @@ const file_api_product_v1_product_proto_rawDesc = "" +
 	"\x0fAddSKUsResponse\",\n" +
 	"\x11DeleteSKUsRequest\x12\x17\n" +
 	"\asku_ids\x18\x01 \x03(\tR\x06skuIds\"\x14\n" +
-	"\x12DeleteSKUsResponse*\x9c\x01\n" +
+	"\x12DeleteSKUsResponse\"<\n" +
+	"\x19BatchDeleteProductRequest\x12\x1f\n" +
+	"\vproduct_ids\x18\x01 \x03(\tR\n" +
+	"productIds\"\x1c\n" +
+	"\x1aBatchDeleteProductResponse*\x9c\x01\n" +
 	"\rProductStatus\x12\x1e\n" +
 	"\x1aPRODUCT_STATUS_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14PRODUCT_STATUS_DRAFT\x10\x01\x12\x1a\n" +
 	"\x16PRODUCT_STATUS_PENDING\x10\x02\x12\x19\n" +
 	"\x15PRODUCT_STATUS_ACTIVE\x10\x03\x12\x1a\n" +
-	"\x16PRODUCT_STATUS_OFFLINE\x10\x042\xfc\x04\n" +
+	"\x16PRODUCT_STATUS_OFFLINE\x10\x042\xe1\x05\n" +
 	"\x0eProductService\x12W\n" +
 	"\x0eSearchProducts\x12!.product.v1.SearchProductsRequest\x1a\".product.v1.SearchProductsResponse\x12c\n" +
 	"\x12ListSellerProducts\x12%.product.v1.ListSellerProductsRequest\x1a&.product.v1.ListSellerProductsResponse\x12c\n" +
@@ -1034,7 +1118,8 @@ const file_api_product_v1_product_proto_rawDesc = "" +
 	"\fBatchGetSkus\x12\x1f.product.v1.BatchGetSkusRequest\x1a .product.v1.BatchGetSkusResponse\x12B\n" +
 	"\aAddSKUs\x12\x1a.product.v1.AddSKUsRequest\x1a\x1b.product.v1.AddSKUsResponse\x12K\n" +
 	"\n" +
-	"DeleteSKUs\x12\x1d.product.v1.DeleteSKUsRequest\x1a\x1e.product.v1.DeleteSKUsResponseB4Z2github.com/azusayn/azushop/proto/api/product/v1;v1b\x06proto3"
+	"DeleteSKUs\x12\x1d.product.v1.DeleteSKUsRequest\x1a\x1e.product.v1.DeleteSKUsResponse\x12c\n" +
+	"\x12BatchDeleteProduct\x12%.product.v1.BatchDeleteProductRequest\x1a&.product.v1.BatchDeleteProductResponseB4Z2github.com/azusayn/azushop/proto/api/product/v1;v1b\x06proto3"
 
 var (
 	file_api_product_v1_product_proto_rawDescOnce sync.Once
@@ -1049,7 +1134,7 @@ func file_api_product_v1_product_proto_rawDescGZIP() []byte {
 }
 
 var file_api_product_v1_product_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_api_product_v1_product_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_api_product_v1_product_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_api_product_v1_product_proto_goTypes = []any{
 	(ProductStatus)(0),                 // 0: product.v1.ProductStatus
 	(*SearchProductsRequest)(nil),      // 1: product.v1.SearchProductsRequest
@@ -1069,19 +1154,21 @@ var file_api_product_v1_product_proto_goTypes = []any{
 	(*AddSKUsResponse)(nil),            // 15: product.v1.AddSKUsResponse
 	(*DeleteSKUsRequest)(nil),          // 16: product.v1.DeleteSKUsRequest
 	(*DeleteSKUsResponse)(nil),         // 17: product.v1.DeleteSKUsResponse
-	(*structpb.Struct)(nil),            // 18: google.protobuf.Struct
-	(*fieldmaskpb.FieldMask)(nil),      // 19: google.protobuf.FieldMask
+	(*BatchDeleteProductRequest)(nil),  // 18: product.v1.BatchDeleteProductRequest
+	(*BatchDeleteProductResponse)(nil), // 19: product.v1.BatchDeleteProductResponse
+	(*structpb.Struct)(nil),            // 20: google.protobuf.Struct
+	(*fieldmaskpb.FieldMask)(nil),      // 21: google.protobuf.FieldMask
 }
 var file_api_product_v1_product_proto_depIdxs = []int32{
 	4,  // 0: product.v1.SearchProductsResponse.products:type_name -> product.v1.Product
-	18, // 1: product.v1.Sku.attrs:type_name -> google.protobuf.Struct
+	20, // 1: product.v1.Sku.attrs:type_name -> google.protobuf.Struct
 	3,  // 2: product.v1.Product.skus:type_name -> product.v1.Sku
 	0,  // 3: product.v1.Product.product_status:type_name -> product.v1.ProductStatus
 	0,  // 4: product.v1.ListSellerProductsRequest.product_status:type_name -> product.v1.ProductStatus
 	4,  // 5: product.v1.ListSellerProductsResponse.products:type_name -> product.v1.Product
 	4,  // 6: product.v1.BatchCreateProductRequest.products:type_name -> product.v1.Product
 	4,  // 7: product.v1.BatchUpdateProductRequest.products:type_name -> product.v1.Product
-	19, // 8: product.v1.BatchUpdateProductRequest.update_mask:type_name -> google.protobuf.FieldMask
+	21, // 8: product.v1.BatchUpdateProductRequest.update_mask:type_name -> google.protobuf.FieldMask
 	3,  // 9: product.v1.SkuDetail.sku:type_name -> product.v1.Sku
 	12, // 10: product.v1.BatchGetSkusResponse.sku_details:type_name -> product.v1.SkuDetail
 	3,  // 11: product.v1.AddSKUsRequest.skus:type_name -> product.v1.Sku
@@ -1092,15 +1179,17 @@ var file_api_product_v1_product_proto_depIdxs = []int32{
 	11, // 16: product.v1.ProductService.BatchGetSkus:input_type -> product.v1.BatchGetSkusRequest
 	14, // 17: product.v1.ProductService.AddSKUs:input_type -> product.v1.AddSKUsRequest
 	16, // 18: product.v1.ProductService.DeleteSKUs:input_type -> product.v1.DeleteSKUsRequest
-	2,  // 19: product.v1.ProductService.SearchProducts:output_type -> product.v1.SearchProductsResponse
-	6,  // 20: product.v1.ProductService.ListSellerProducts:output_type -> product.v1.ListSellerProductsResponse
-	8,  // 21: product.v1.ProductService.BatchCreateProduct:output_type -> product.v1.BatchCreateProductResponse
-	10, // 22: product.v1.ProductService.BatchUpdateProduct:output_type -> product.v1.BatchUpdateProductResponse
-	13, // 23: product.v1.ProductService.BatchGetSkus:output_type -> product.v1.BatchGetSkusResponse
-	15, // 24: product.v1.ProductService.AddSKUs:output_type -> product.v1.AddSKUsResponse
-	17, // 25: product.v1.ProductService.DeleteSKUs:output_type -> product.v1.DeleteSKUsResponse
-	19, // [19:26] is the sub-list for method output_type
-	12, // [12:19] is the sub-list for method input_type
+	18, // 19: product.v1.ProductService.BatchDeleteProduct:input_type -> product.v1.BatchDeleteProductRequest
+	2,  // 20: product.v1.ProductService.SearchProducts:output_type -> product.v1.SearchProductsResponse
+	6,  // 21: product.v1.ProductService.ListSellerProducts:output_type -> product.v1.ListSellerProductsResponse
+	8,  // 22: product.v1.ProductService.BatchCreateProduct:output_type -> product.v1.BatchCreateProductResponse
+	10, // 23: product.v1.ProductService.BatchUpdateProduct:output_type -> product.v1.BatchUpdateProductResponse
+	13, // 24: product.v1.ProductService.BatchGetSkus:output_type -> product.v1.BatchGetSkusResponse
+	15, // 25: product.v1.ProductService.AddSKUs:output_type -> product.v1.AddSKUsResponse
+	17, // 26: product.v1.ProductService.DeleteSKUs:output_type -> product.v1.DeleteSKUsResponse
+	19, // 27: product.v1.ProductService.BatchDeleteProduct:output_type -> product.v1.BatchDeleteProductResponse
+	20, // [20:28] is the sub-list for method output_type
+	12, // [12:20] is the sub-list for method input_type
 	12, // [12:12] is the sub-list for extension type_name
 	12, // [12:12] is the sub-list for extension extendee
 	0,  // [0:12] is the sub-list for field type_name
@@ -1118,7 +1207,7 @@ func file_api_product_v1_product_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_product_v1_product_proto_rawDesc), len(file_api_product_v1_product_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   17,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

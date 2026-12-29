@@ -147,6 +147,15 @@ func (repo *InventoryRepo) BatchCreateInventoris(ctx context.Context, skuIDs []u
 	return inventories, nil
 }
 
+func (repo *InventoryRepo) BatchDeleteInventories(ctx context.Context, skuIDs []uuid.UUID) error {
+	if len(skuIDs) == 0 {
+		return nil
+	}
+	return repo.db.GetTransaction(ctx).WithContext(ctx).
+		Where("sku_id IN ?", skuIDs).
+		Delete(&biz.Inventory{}).Error
+}
+
 type InventorySubscriber struct {
 	handlers      map[kafka.TopicType]kafka.HandlerFunc
 	consumerGroup sarama.ConsumerGroup

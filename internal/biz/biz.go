@@ -7,6 +7,7 @@ import (
 const (
 	KafkaTopicPaymentStatus  kafka.TopicType = "payment.status"
 	KafkaTopicProductCreated kafka.TopicType = "product.created"
+	KafkaTopicProductDeleted kafka.TopicType = "product.deleted"
 	KafkaTopicOrderCreated   kafka.TopicType = "order.created"
 	KafkaTopicOrderCancelled kafka.TopicType = "order.cancelled"
 )
@@ -19,8 +20,10 @@ const (
 	outboxEventOrderCancelledDelay OutboxEventType = "outbox.event.order.cancelled_delay"
 	outboxEventPaymentStatus       OutboxEventType = "outbox.event.payment.status"
 	outboxEventProductCreated      OutboxEventType = "outbox.event.product.created"
+	outboxEventProductDeleted      OutboxEventType = "outbox.event.product.deleted"
 
 	outboxEventInventoryProductCreated OutboxEventType = "outbox.event.inventory.product_created"
+	outboxEventInventoryProductDeleted OutboxEventType = "outbox.event.inventory.product_deleted"
 	outboxEventInventoryOrderCreated   OutboxEventType = "outbox.event.inventory.order_created"
 	outboxEventInventoryPaymentStatus  OutboxEventType = "outbox.event.inventory.payment_status"
 )
