@@ -244,6 +244,9 @@ func (repo *ProductRepo) BatchCreateProducts(ctx context.Context, products []*bi
 	if err := repo.db.GetTransaction(ctx).Exec(stmtP, valuesP...).Error; err != nil {
 		return nil, err
 	}
+	if len(skusRowValues) == 0 {
+		return products, nil
+	}
 	stmtS, valuesS := sql.BuildBatchInsertSQL("skus", skusColNames, skusRowValues)
 	if err := repo.db.GetTransaction(ctx).Exec(stmtS, valuesS...).Error; err != nil {
 		return nil, err

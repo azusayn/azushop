@@ -143,9 +143,6 @@ func (uc *ProductUsecase) BatchCheckProducts(products []*Product) error {
 		if err := nc.BasicCheck(p.ProductName); err != nil {
 			return err
 		}
-		if len(p.Skus) == 0 {
-			return fmt.Errorf("empty skus for product %q", p.ProductName)
-		}
 	}
 	return nil
 }
